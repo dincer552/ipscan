@@ -79,7 +79,7 @@ public static class Updater
 
     public static UpdateInfo Check()
     {
-        string json = FetchText(Api);
+        string json = FetchText(Api + "?t=" + DateTime.UtcNow.Ticks);
         JavaScriptSerializer ser = new JavaScriptSerializer();
         Dictionary<string, object> root = ser.Deserialize<Dictionary<string, object>>(json);
         if (root == null) throw new Exception("GitHub yanıtı okunamadı");
@@ -102,9 +102,11 @@ public static class Updater
         string url = "";
         long size = 0;
         object assetsObj;
-        if (root.TryGetValue("assets", out assetsObj) && assetsObj is object[])
+        System.Collections.IEnumerable assets = null;
+        if (root.TryGetValue("assets", out assetsObj)) assets = assetsObj as System.Collections.IEnumerable;
+        if (assets != null)
         {
-            foreach (object item in (object[])assetsObj)
+            foreach (object item in assets)
             {
                 Dictionary<string, object> a = item as Dictionary<string, object>;
                 if (a == null) continue;
