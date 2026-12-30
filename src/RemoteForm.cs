@@ -205,8 +205,11 @@ public class RemoteForm : Form
 
     private void Hook()
     {
-        if (Remote.Server != null) Remote.Server.Log = Append;
-        foreach (string s in Remote.Server.History) Append(s);
+        if (Remote.Server != null)
+        {
+            Remote.Server.Log = Append;
+            foreach (string s in Remote.Server.History) Append(s);
+        }
         RefreshView();
     }
 
