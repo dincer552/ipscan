@@ -1,0 +1,7 @@
+*.exe
+*.zip
+*.pdb
+bin/
+obj/
+.vs/
+IP_Tarayici_src/

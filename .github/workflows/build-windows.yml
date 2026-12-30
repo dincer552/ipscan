@@ -1,0 +1,87 @@
+name: Build IP Tarayici EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ip-tarayici-build
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set build version
+        shell: pwsh
+        run: |
+          $v = "1.2.0.${{ github.run_number }}"
+          $p = "src/AssemblyInfo.cs"
+          $t = Get-Content $p -Raw
+          $t = $t -replace 'AssemblyVersion\("[\d.]+"\)', "AssemblyVersion(`"$v`")"
+          $t = $t -replace 'AssemblyFileVersion\("[\d.]+"\)', "AssemblyFileVersion(`"$v`")"
+          Set-Content -Path $p -Value $t -Encoding UTF8
+          Write-Host "Build version: $v"
+
+      - name: Compile
+        shell: cmd
+        run: build.bat
+
+      - name: Smoke test startup
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "IP_Tarayici.exe"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "EXE derlenmedi: $exe" }
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($proc.HasExited) { throw "IP Tarayici acilista kapandi. ExitCode=$($proc.ExitCode)" }
+          Write-Host "Acilis testi OK"
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+
+      - name: Prepare release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item IP_Tarayici.exe dist/IP_Tarayici_latest.exe -Force
+          Copy-Item IP_Tarayici.exe "dist/IP_Tarayici_${env:GITHUB_SHA}.exe" -Force
+          Compress-Archive -Path IP_Tarayici.exe -DestinationPath "dist/IP_Tarayici_${env:GITHUB_SHA}.zip" -CompressionLevel Optimal -Force
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Publish latest release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: v1.2.0.${{ github.run_number }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/IP_Tarayici_latest.exe --clobber
+            gh release upload latest "dist/IP_Tarayici_${GITHUB_SHA}.exe" --clobber
+            gh release upload latest "dist/IP_Tarayici_${GITHUB_SHA}.zip" --clobber
+            gh release edit latest \
+              --title "IP Tarayici $APP_VERSION - Latest" \
+              --notes "Version: $APP_VERSION
+          Build: $GITHUB_SHA
+          Kurulum: IP_Tarayici_latest.exe dosyasini indirip calistirin. Program, icerdeki Guncelle dugmesiyle de guncellenebilir."
+          else
+            gh release create latest \
+              dist/IP_Tarayici_latest.exe \
+              "dist/IP_Tarayici_${GITHUB_SHA}.exe" \
+              "dist/IP_Tarayici_${GITHUB_SHA}.zip" \
+              --target "$GITHUB_SHA" \
+              --title "IP Tarayici $APP_VERSION - Latest" \
+              --notes "Version: $APP_VERSION
+          Build: $GITHUB_SHA
+          Kurulum: IP_Tarayici_latest.exe dosyasini indirip calistirin. Program, icerdeki Guncelle dugmesiyle de guncellenebilir."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IP_Tarayici_Windows
+          path: IP_Tarayici.exe
