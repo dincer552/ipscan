@@ -33,9 +33,10 @@ public static class Updater
 {
     public const string Repo = "dincer552/ipscan";
     public const string AssetName = "IP_Tarayici_latest.exe";
+    public const string VersionFile = "surum.txt";
     public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
 
-    private const string Api = "https://api.github.com/repos/" + Repo + "/releases/tags/latest";
+    private const string Base = "https://github.com/" + Repo + "/releases/download/latest/";
     private const string UserAgent = "IP-Tarayici-Updater";
 
     static Updater()
@@ -79,57 +80,22 @@ public static class Updater
 
     public static UpdateInfo Check()
     {
-        string json = FetchText(Api + "?t=" + DateTime.UtcNow.Ticks);
-        JavaScriptSerializer ser = new JavaScriptSerializer();
-        Dictionary<string, object> root = ser.Deserialize<Dictionary<string, object>>(json);
-        if (root == null) throw new Exception("GitHub yanıtı okunamadı");
-
-        object nameObj;
-        string name = root.TryGetValue("name", out nameObj) && nameObj != null ? nameObj.ToString() : "";
-        object tagObj;
-        string tag = root.TryGetValue("tag_name", out tagObj) && tagObj != null ? tagObj.ToString() : "";
-        object htmlObj;
-        string page = root.TryGetValue("html_url", out htmlObj) && htmlObj != null ? htmlObj.ToString() : ReleasesPage;
-
-        int[] ver = Numbers(name);
-        if (ver.Length == 0) ver = Numbers(tag);
+        string text = FetchText(Base + VersionFile + "?t=" + DateTime.UtcNow.Ticks);
+        int[] ver = Numbers(text);
         if (ver.Length == 0) throw new Exception("Sürüm bilgisi okunamadı");
 
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < ver.Length; i++) sb.Append(i == 0 ? "" : ".").Append(ver[i]);
         string version = sb.ToString();
 
-        string url = "";
-        long size = 0;
-        object assetsObj;
-        System.Collections.IEnumerable assets = null;
-        if (root.TryGetValue("assets", out assetsObj)) assets = assetsObj as System.Collections.IEnumerable;
-        if (assets != null)
-        {
-            foreach (object item in assets)
-            {
-                Dictionary<string, object> a = item as Dictionary<string, object>;
-                if (a == null) continue;
-                object an;
-                if (!a.TryGetValue("name", out an) || an == null) continue;
-                if (an.ToString() != AssetName) continue;
-                object au;
-                url = a.TryGetValue("browser_download_url", out au) && au != null ? au.ToString() : "";
-                object asz;
-                long.TryParse(a.TryGetValue("size", out asz) && asz != null ? asz.ToString() : "0", out size);
-                break;
-            }
-        }
-        if (url.Length == 0) throw new Exception("Release içinde " + AssetName + " bulunamadı");
-
-        return new UpdateInfo(Newer(version, Current()), version, url, page, size);
+        return new UpdateInfo(Newer(version, Current()), version, Base + AssetName, ReleasesPage, 0);
     }
 
     public static string FetchText(string url)
     {
         HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
         req.UserAgent = UserAgent;
-        req.Accept = "application/vnd.github+json";
+        req.Accept = "*/*";
         req.CachePolicy = new RequestCachePolicy(RequestCacheLevel.NoCacheNoStore);
         req.Timeout = 20000;
         req.ReadWriteTimeout = 20000;
