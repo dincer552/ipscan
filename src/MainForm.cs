@@ -43,7 +43,39 @@ public class MainForm : Form
     {
         Build();
         LoadAdapters();
+        Remote.Prefs = RemotePrefs.Load();
+        Remote.Start(this);
         AutoCheck();
+    }
+
+    private static int RemotePortOf(string ports)
+    {
+        int i = ports.IndexOf(" Uzak Ekran", StringComparison.Ordinal);
+        if (i <= 0) return 0;
+        int j = i;
+        while (j > 0 && char.IsDigit(ports[j - 1])) j--;
+        int p;
+        if (int.TryParse(ports.Substring(j, i - j), out p)) return p;
+        return 0;
+    }
+
+    private void OpenViewerSelected()
+    {
+        Result r = SelectedResult();
+        if (r == null || !r.Found) return;
+        int p = RemotePortOf(r.Ports);
+        OpenViewer(r.Ip, p > 0 ? p : (Remote.Prefs != null ? Remote.Prefs.Port : 48100));
+    }
+
+    private void OpenViewer(string ip, int port)
+    {
+        string last;
+        RemoteForm.Codes.TryGetValue(ip, out last);
+        CodeForm cf = new CodeForm(ip, last);
+        if (cf.ShowDialog(this) != DialogResult.OK) return;
+        RemoteForm.Codes[ip] = cf.Value;
+        ViewerForm vf = new ViewerForm(ip, port, cf.Value);
+        vf.Show(this);
     }
 
     private void Build()
@@ -51,7 +83,7 @@ public class MainForm : Form
         Text = "IP Tarayıcı";
         Font = new Font("Segoe UI", 9f);
         BackColor = Color.White;
-        ClientSize = new Size(980, 566);
+        ClientSize = new Size(1080, 566);
         MinimumSize = new Size(760, 420);
         StartPosition = FormStartPosition.CenterScreen;
 
@@ -107,6 +139,15 @@ public class MainForm : Form
         btUpdate.Click += delegate { CheckUpdate(true); };
         Controls.Add(btUpdate);
 
+        Button btRemote = new Button();
+        btRemote.Text = "Uzak Ekran";
+        btRemote.SetBounds(968, 33, 100, 26);
+        btRemote.FlatStyle = FlatStyle.Flat;
+        btRemote.FlatAppearance.BorderColor = Color.Gainsboro;
+        btRemote.BackColor = Color.FromArgb(240, 241, 243);
+        btRemote.Click += delegate { RemoteForm rf = new RemoteForm(this); rf.Show(this); };
+        Controls.Add(btRemote);
+
         ckAll.Text = "Boş IP'leri de göster";
         ckAll.AutoSize = true;
         ckAll.SetBounds(12, 68, 150, 20);
@@ -123,7 +164,7 @@ public class MainForm : Form
         ckShares.SetBounds(560, 68, 200, 20);
         Controls.Add(ckShares);
 
-        grid.SetBounds(12, 94, 956, 434);
+        grid.SetBounds(12, 94, 1056, 434);
         grid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         grid.AllowUserToAddRows = false;
         grid.AllowUserToDeleteRows = false;
@@ -155,12 +196,12 @@ public class MainForm : Form
         grid.Columns[6].MinimumWidth = 130;
         Controls.Add(grid);
 
-        bar.SetBounds(12, 534, 956, 8);
+        bar.SetBounds(12, 534, 1056, 8);
         bar.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         Controls.Add(bar);
 
         lbStatus.AutoSize = false;
-        lbStatus.SetBounds(12, 545, 956, 18);
+        lbStatus.SetBounds(12, 545, 1056, 18);
         lbStatus.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         lbStatus.ForeColor = Color.DimGray;
         lbStatus.Text = "Tara'ya basın. Paylaşımı olan satıra çift tıklarsanız dosyalar açılır.";
@@ -172,6 +213,7 @@ public class MainForm : Form
 
         ContextMenu menu = new ContextMenu();
         menu.MenuItems.Add(new MenuItem("Dosya Paylaşımlarını Aç", delegate(object s, EventArgs e) { OpenSelected(); }));
+        menu.MenuItems.Add(new MenuItem("Uzak Ekran (bağlan)", delegate(object s, EventArgs e) { OpenViewerSelected(); }));
         menu.MenuItems.Add(new MenuItem("Web sayfası (http)", delegate(object s, EventArgs e) { Web(false); }));
         menu.MenuItems.Add(new MenuItem("Web sayfası (https)", delegate(object s, EventArgs e) { Web(true); }));
         menu.MenuItems.Add(new MenuItem("Uzak Masaüstü (RDP)", delegate(object s, EventArgs e) { Rdp(); }));
@@ -451,6 +493,12 @@ public class MainForm : Form
     {
         Result r = RowResult(e.RowIndex);
         if (r == null || !r.Found) return;
+
+        if (r.Ports.Contains(" Uzak Ekran") && RemotePortOf(r.Ports) > 0)
+        {
+            OpenViewer(r.Ip, RemotePortOf(r.Ports));
+            return;
+        }
 
         bool hasShare = r.Shares.Length > 0 && r.Shares != "Paylaşım yok";
         if (hasShare || r.Ports.Contains("445 ") || r.Ports.Contains("139 "))

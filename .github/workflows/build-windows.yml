@@ -22,12 +22,14 @@ jobs:
       - name: Set build version
         shell: pwsh
         run: |
-          $v = "1.2.0.${{ github.run_number }}"
-          $p = "src/AssemblyInfo.cs"
-          $t = Get-Content $p -Raw
+          $t = Get-Content src/AssemblyInfo.cs -Raw
+          $m = [regex]::Match($t, 'AssemblyVersion\("(\d+)\.(\d+)\.(\d+)\.(\d+)"\)')
+          if (-not $m.Success) { throw "AssemblyVersion bulunamadı" }
+          $v = "$($m.Groups[1].Value).$($m.Groups[2].Value).$($m.Groups[3].Value).${{ github.run_number }}"
           $t = $t -replace 'AssemblyVersion\("[\d.]+"\)', "AssemblyVersion(`"$v`")"
           $t = $t -replace 'AssemblyFileVersion\("[\d.]+"\)', "AssemblyFileVersion(`"$v`")"
-          Set-Content -Path $p -Value $t -Encoding UTF8
+          Set-Content -Path src/AssemblyInfo.cs -Value $t -Encoding UTF8
+          Add-Content -Path $env:GITHUB_ENV -Value "APP_VERSION=v$v"
           Write-Host "Build version: $v"
 
       - name: Compile
@@ -58,7 +60,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          APP_VERSION: v1.2.0.${{ github.run_number }}
         run: |
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest dist/IP_Tarayici_latest.exe --clobber

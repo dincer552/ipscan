@@ -45,3 +45,19 @@ build.bat
 | `src/Smb.cs` | SMB paylaşım listeleme, kimlik doğrulama, klasör okuma |
 | `src/ShareForm.cs` | Paylaşım gezgini ve sürükle-bırak gönderim |
 | `src/Updater.cs` | GitHub release kontrolü, indirme ve kendini değiştirme |
+
+## Uzak Ekran
+
+Programın kurulu olduğu iki bilgisayar arasında ekran paylaşımı:
+
+1. **Karşı makinede** `Uzak Ekran` düğmesi → "Uzak bağlantıya izin ver" işaretlenir. Pencerede 6 haneli **erişim kodu** görünür.
+2. **Güvenlik duvarı** için aynı penceredeki "Güvenlik duvarı izni ekle" bir kez çalıştırılır (yönetici onayı ister, TCP `48100`).
+3. **Bu makinede** tarama listesinde karşı cihaza çift tıklanır ( veya sağ tık → "Uzak Ekran (bağlan)" ), erişim kodu yazılır.
+
+Özellikler:
+
+- Tarama, 48100 portu açık cihazları "Uzak Ekran" olarak işaretler
+- Ekran ~4 kare/sn JPEG olarak aktarılır, fare imleci karede çizilir
+- **Fare ve klavye kontrolü** düğmesiyle karşı makine kullanılabilir; tuşlar birebir iletilir
+- Bağlantı, karşı makinedeki kod ile doğrulanır; istenirse her bağlantı onay ile kabul edilir
+- Çıkış: `Ctrl+Alt+F12` veya pencereyi kapatmak

@@ -90,7 +90,8 @@ public static class Net
         P(3389, "Uzak Masaüstü"),
         P(4840, "OPC UA"),
         P(8080, "Web"),
-        P(9100, "Yazıcı")
+        P(9100, "Yazıcı"),
+        P(48100, "Uzak Ekran")
     };
 
     private static KeyValuePair<int, string> P(int p, string n)
